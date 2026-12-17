@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+# مشاريع ومخرجات المستخدم ما ترتفع أبداً
+projects/
+build/
+out/
+*.mp4
+*.mov
+*.wav

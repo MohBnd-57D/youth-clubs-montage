@@ -1,0 +1,30 @@
+{
+  "_note": "هوية جهة ثانية (مثال: جمعية مالك للخدمات الإنسانية). انسخه لـ brand/<اسم>.json واستخدمه بـ \"brand\": \"<اسم>\" بالخطة. الملفات نسبةً لمجلد brand/.",
+  "logos": {
+    "malik": {
+      "name": "جمعية مالك للخدمات الإنسانية",
+      "file": "logos/malik.png",
+      "intro": "gloss",
+      "required": true
+    }
+  },
+  "palette": {
+    "orange": "#D9A23B",
+    "amber": "#E2B04A",
+    "mint": "#7FC6C4",
+    "teal": "#2E8C8E",
+    "deep": "#163C4A",
+    "navy": "#163C4A",
+    "blue": "#2E8C8E",
+    "lilac": "#F4F1EA",
+    "coral": "#C98A2E"
+  },
+  "fonts": {
+    "ar": "Tajawal",
+    "arDisplay": "El Messiri",
+    "latin": "Cinzel",
+    "script": "Aref Ruqaa"
+  },
+  "social": {},
+  "hijriYear": "1448"
+}
