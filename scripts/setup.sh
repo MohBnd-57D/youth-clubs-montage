@@ -26,6 +26,7 @@ case "$(uname -s)" in
   Darwin) OS=mac ;; MINGW*|MSYS*|CYGWIN*) OS=win ;; *) OS=linux ;;
 esac
 ARCH="$(uname -m)"
+addpath(){ local d="$1"; [ "$OS" = win ] && d="$(cygpath -u "$d")"; export PATH="$d:$PATH"; hash -r; }
 say(){ printf '%s\n' "$1"; }
 dl(){ curl -fL --retry 3 --connect-timeout 20 --speed-limit 20000 --speed-time 60 --ssl-revoke-best-effort -o "$2" "$1" 2>/dev/null || curl -fL --retry 3 -o "$2" "$1"; }
 unzip_to(){   # unzip_to <zip> <dir>
@@ -108,7 +109,7 @@ if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
     mkdir -p "$TMP/ff"; tar -xJf "$TMP/ff.tar.xz" -C "$TMP/ff" --strip-components=1
     cp "$TMP/ff/ffmpeg" "$TMP/ff/ffprobe" "$T/ffmpeg/bin/"
   fi
-  export PATH="$T/ffmpeg/bin:$PATH"
+  addpath "$T/ffmpeg/bin"
 fi
 
 # ── Node.js ──
@@ -122,8 +123,8 @@ if ! command -v node >/dev/null; then
     *)             n="node-v$NODE_V-linux-x64"; f="$n.tar.gz" ;;
   esac
   dl "https://nodejs.org/dist/v$NODE_V/$f" "$TMP/$f"
-  if [ "$OS" = win ]; then unzip_to "$TMP/$f" "$T"; export PATH="$T/$n:$PATH"
-  else tar -xzf "$TMP/$f" -C "$T"; export PATH="$T/$n/bin:$PATH"; fi
+  if [ "$OS" = win ]; then unzip_to "$TMP/$f" "$T"; addpath "$T/$n"
+  else tar -xzf "$TMP/$f" -C "$T"; addpath "$T/$n/bin"; fi
 fi
 
 # ── محرّك الرسم ──
@@ -134,8 +135,8 @@ if [ ! -f "$ENGINE/node_modules/remotion/package.json" ]; then
 {"name": "ycm-engine", "private": true, "version": "1.0.0",
  "dependencies": {"@remotion/cli": "$REMOTION_V", "remotion": "$REMOTION_V", "react": "18.3.1", "react-dom": "18.3.1"}}
 EOF
-  NPM=npm; [ "$OS" = win ] && NPM="npm.cmd"
-  (cd "$ENGINE" && "$NPM" install --no-audit --no-fund --loglevel=error)
+  NPMCLI="$(node -p 'require("path").join(require("path").dirname(process.execPath),process.platform==="win32"?"":"../lib","node_modules/npm/bin/npm-cli.js")')"
+  (cd "$ENGINE" && node "$NPMCLI" install --no-audit --no-fund --no-update-notifier --loglevel=error)
   RCLI="$(node -p 'const d=process.argv[1],b=require(d+"/package.json").bin;require("path").join(d,typeof b==="string"?b:b.remotion)' "$ENGINE/node_modules/@remotion/cli")"
   say "⏬ متصفح الرسم (~100 ميقا)…"
   (cd "$ENGINE" && node "$RCLI" browser ensure >/dev/null)

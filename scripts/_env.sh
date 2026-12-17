@@ -23,7 +23,9 @@ T="$YCM_HOME/tools"
 # الأدوات المحلية أول الـPATH: أدوات المهارة، وبعدها أدوات video-edit (لو موجودة)
 for d in "$VEB_HOME"/tools/ffmpeg-*/bin "$VEB_HOME"/tools/node-*-win-x64 "$VEB_HOME"/tools/node-*/bin \
          "$T"/ffmpeg/bin "$T"/node-*-win-x64 "$T"/node-*/bin; do
-  [ -d "$d" ] && PATH="$d:$PATH"
+  [ -d "$d" ] || continue
+  [ "$WIN" = 1 ] && d="$(cygpath -u "$d")"   # مسار C:/… يخرب الـPATH (النقطتين فاصل)
+  PATH="$d:$PATH"
 done
 export PATH
 if   [ -x "$T/py/Scripts/python.exe" ];             then PY="$T/py/Scripts/python.exe"
