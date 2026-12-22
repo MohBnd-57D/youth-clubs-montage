@@ -3,6 +3,7 @@
 #   still <ثانية> [ثانية…]  → لقطات ثابتة للفحص ← build/stills/s_<ث>.png  (أسرع طريقة تشوف رسمة)
 #   preview              → نسخة مراجعة نص الدقة ← out/preview.mp4 (سريعة)
 #   final                → النسخة النهائية + معايرة الصوت ← out/<الاسم>.mp4
+#   mobile               → نسخة صغيرة للجوال 1280 بكسل ← out/<الاسم>_mobile.mp4 (بعد final)
 #   overlay              → طبقة الرسومات لحالها بخلفية شفافة (ProRes 4444) ← out/overlay.mov — لبريمير/دافنشي
 #   studio               → يفتح معاينة حية بالمتصفح (تايم-لاين + خصائص) للتعديل بنفسك
 # قبله: 05_build.py <work> (يجهّز build/props.json واللقطات).
@@ -64,15 +65,49 @@ if ims:
 EOF
     ;;
   preview)
-    "${RUN[@]}" render src/index.ts Montage "$OUT/preview.mp4" --props="$PROPS" --public-dir="$PUBARG" --codec=h264 --crf=26 --scale=0.5 \
+    "${RUN[@]}" render src/index.ts Montage "$OUT/preview.mp4" --props="$PROPS" --public-dir="$PUBARG" --codec=h264 --crf=20 --scale=0.5 \
       --concurrency="$CONC" --log=error
     echo "✅ نسخة المراجعة: $OUT/preview.mp4" ;;
   final)
     "${RUN[@]}" render src/index.ts Montage "$B/raw.mp4" --props="$PROPS" --public-dir="$PUBARG" --codec=h264 --crf=17 \
-      --concurrency="$CONC" --color-space=bt709 --audio-bitrate=320k --log=error
+      --concurrency="$CONC" --color-space=bt709 --audio-bitrate=320k --log=error ${YCM_RENDER_EXTRA:-}
     ffmpeg -v error -y -i "$B/raw.mp4" -c:v copy -af "loudnorm=I=-14:TP=-1.5:LRA=11" -ar 48000 -c:a aac -b:a 256k -movflags +faststart "$OUT/$NAME.mp4"
     D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$NAME.mp4")
     echo "✅ النسخة النهائية: $OUT/$NAME.mp4 ($(printf '%.0f' "$D") ثانية)" ;;
+  chunks)
+    # إخراج على أجزاء (للدقة العالية): كل جزء ينحفظ لحاله ويكمل من حيث وقف، والصوت مرة وحدة، ثم دمج
+    CH="${YCM_CHUNK:-600}"; mkdir -p "$B/chunks"
+    "${RUN[@]}" bundle src/index.ts --out-dir="$B/bundle" --public-dir="$PUBARG" --log=error >/dev/null
+    TOT="$("$PY" -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8'))['durationInFrames'])" "$B/props.json")"
+    N=$(( (TOT + CH - 1) / CH )); k=0
+    while [ $k -lt $N ]; do
+      a=$(( k * CH )); b=$(( a + CH - 1 )); [ $b -ge $TOT ] && b=$(( TOT - 1 ))
+      f="$B/chunks/c_$(printf '%03d' $k).mp4"
+      if [ ! -s "$f" ]; then
+        t0=$(date +%s)
+        "${RUN[@]}" render "$B/bundle" Montage "$f.part.mp4" --props="$PROPS" --frames="$a-$b" --muted --codec=h264 --crf=${YCM_CRF:-17} --jpeg-quality=${YCM_JPEGQ:-80} \
+          --concurrency="$CONC" --color-space=bt709 --log=error ${YCM_RENDER_EXTRA:-} && mv -f "$f.part.mp4" "$f" || { echo "⛔ فشل الجزء $k"; exit 5; }
+        echo "🧱 جزء $((k+1))/$N خلص ($(( $(date +%s) - t0 ))ث)"
+      else echo "🧱 جزء $((k+1))/$N موجود"; fi
+      k=$(( k + 1 ))
+    done
+    # الصوت يتعاد كل مرة: ملف قديم بيبقى بعد تعديل النشيد أو المدة فيقطع النشيد
+    rm -f "$B/audio.wav"; "${RUN[@]}" render "$B/bundle" Montage "$B/audio.wav" --props="$PROPS" --codec=wav --log=error
+    ( cd "$B/chunks" && ls c_*.mp4 | grep -v part | sed "s/.*/file '&'/" > list.txt )
+    ffmpeg -v error -y -f concat -safe 0 -i "$B/chunks/list.txt" -i "$B/audio.wav" -map 0:v -map 1:a -c:v copy \
+      -af "loudnorm=I=-14:TP=-1.5:LRA=11" -ar 48000 -c:a aac -b:a 256k -shortest -movflags +faststart "$OUT/$NAME.mp4"
+    D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$NAME.mp4")
+    echo "✅ النسخة النهائية: $OUT/$NAME.mp4 ($(printf '%.0f' "$D") ثانية)" ;;
+  mobile)
+    # نسخة الجوال: 1280 بكسل، 30 إطار، ترميز على مرحلتين ~1350k (تقريباً 25 ميقا) — تنرسل بالواتساب
+    SRC="$OUT/$NAME.mp4"; [ -s "$SRC" ] || { echo "⛔ شغّل النسخة النهائية أول: bash 06_render.sh <مجلد> final"; exit 2; }
+    MP="$OUT/${NAME}_mobile.mp4"; PL="$B/mobile_pass"
+    ffmpeg -v error -y -i "$SRC" -vf "scale=1280:-2:flags=lanczos,fps=30" -c:v libx264 -preset slow -b:v 1350k \
+      -pass 1 -passlogfile "$PL" -an -f mp4 /dev/null
+    ffmpeg -v error -y -i "$SRC" -vf "scale=1280:-2:flags=lanczos,fps=30" -c:v libx264 -preset slow -b:v 1350k \
+      -pass 2 -passlogfile "$PL" -c:a aac -b:a 128k -movflags +faststart "$MP"
+    rm -f "$PL"*
+    echo "📱 نسخة الجوال: $MP" ;;
   overlay)
     "$PY" -c "import json,sys;p=json.load(open(sys.argv[1],encoding='utf-8'));p['overlayOnly']=True;json.dump(p,open(sys.argv[2],'w',encoding='utf-8'),ensure_ascii=False)" "$B/props.json" "$B/props.overlay.json"
     PO="$B/props.overlay.json"; [ "$WIN" = 1 ] && PO="$(cygpath -w "$PO")"

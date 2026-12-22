@@ -95,8 +95,8 @@ def main():
             except Exception: pass
         font = font or ImageFont.load_default()
 
-    index_tiles = []
-    for c in clips:
+    def process(c):
+        tile = None
         tag = c['id']
         if c['kind'] == 'image':
             times = [0.0]
@@ -154,7 +154,7 @@ def main():
             sheet = Image.new('RGB', (cols * tw, rows * th), (0, 0, 0))
             for k, im in enumerate(ims): sheet.paste(im, ((k % cols) * tw, (k // cols) * th))
             sheet.save(W + '/sheets/%s.jpg' % tag, quality=82)
-            index_tiles.append(ims[len(ims) // 2])
+            tile = ims[len(ims) // 2]
         for _, f in frames:
             try: os.remove(f)
             except Exception: pass
@@ -162,6 +162,11 @@ def main():
         except Exception: pass
         print('✓ %s  %-40s %s %5.1fث %dx%d %s' % (tag, c['name'][:40], 'صورة' if c['kind'] == 'image' else 'فيديو',
               c['dur'], c['w'], c['h'], '(%d مشاهد)' % len(c['shots']) if len(c['shots']) > 1 else ''), flush=True)
+        return tile
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(2, min(8, (os.cpu_count() or 4) // 2))) as ex:
+        index_tiles = [t for t in ex.map(process, clips) if t is not None]
 
     if Image and index_tiles:
         cols = 6; tw = 260

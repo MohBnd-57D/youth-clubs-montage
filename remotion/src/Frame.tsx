@@ -26,9 +26,9 @@ export const Watermark: React.FC<{p: Props}> = ({p}) => {
   }
   if (wm.style === 'top-center-pill') {
     // كبسولة بيضاء فوق بالنص فيها الشعارات بألوانها (برومو الكشتات والحصاد 1448)
-    const h = u * 0.05;
+    const h = u * (wm.size ?? 0.05);
     return <AbsoluteFill style={{opacity: op / (wm.opacity ?? 0.72) * (wm.opacity ?? 0.95)}}>
-      <div style={{position: 'absolute', top: u * 0.025, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: u * 0.012,
+      <div style={{position: 'absolute', top: u * (wm.top ?? 0.025), left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: u * 0.012,
         background: 'rgba(255,255,255,.94)', borderRadius: 999, padding: `${u * 0.008}px ${u * 0.028}px`, boxShadow: '0 2px 10px rgba(0,0,0,.18)', direction: 'rtl'}}>
         {ks.map((k, i) => <React.Fragment key={k}>
           {i > 0 && <div style={{width: Math.max(1, u * 0.0015), height: h * 0.7, background: 'rgba(0,0,0,.18)'}} />}

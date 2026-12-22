@@ -5,7 +5,36 @@ import {BrandBars, Watermark} from './Frame';
 import {Graphic} from './Gfx';
 import {clamp, ease, Item, loadFonts, Props, src} from './lib';
 
-const OVER = new Set(['dissolve', 'leak', 'burn']);
+const OVER = new Set(['dissolve', 'leak', 'burn', 'zoom', 'whip', 'blur', 'spin']);
+const MOVE = new Set(['zoom', 'whip', 'blur', 'spin']);
+const easeIn = (t: number) => t * t * t; const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+// حركة الانتقالات العصرية: k=0..1 داخل مدة الانتقال، side: in (اللقطة الداخلة) أو out (الطالعة)
+const moveStyle = (type: string, k: number, side: 'in' | 'out', dir: number, W: number): React.CSSProperties => {
+  if (type === 'zoom') {
+    if (side === 'out') { const e = easeIn(k); return {transform: `scale(${1 + 0.9 * e})`, filter: `blur(${16 * e}px) brightness(${1 + 0.35 * e})`}; }
+    const e = easeOut(k); return {transform: `scale(${1.6 - 0.6 * e})`, filter: `blur(${16 * (1 - e)}px) brightness(${1.35 - 0.35 * e})`,
+      opacity: interpolate(k, [0, 0.35], [0, 1], clamp)};
+  }
+  if (type === 'whip') {
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; const b = 26 * Math.sin(Math.PI * k);
+    return side === 'out' ? {transform: `translateX(${-dir * W * e}px)`, filter: `blur(${b}px)`}
+                          : {transform: `translateX(${dir * W * (1 - e)}px)`, filter: `blur(${b}px)`};
+  }
+  if (type === 'spin') {
+    if (side === 'out') { const e = easeIn(k); return {transform: `rotate(${dir * 28 * e}deg) scale(${1 + 0.5 * e})`, filter: `blur(${14 * e}px)`}; }
+    const e = easeOut(k); return {transform: `rotate(${-dir * 28 * (1 - e)}deg) scale(${1.5 - 0.5 * e})`, filter: `blur(${14 * (1 - e)}px)`,
+      opacity: interpolate(k, [0, 0.3], [0, 1], clamp)};
+  }
+  // blur: ذوبان بتشويش البؤرة مع توهج
+  if (side === 'out') return {filter: `blur(${24 * k}px) brightness(${1 + 0.4 * k})`};
+  return {filter: `blur(${24 * (1 - k)}px) brightness(${1.4 - 0.4 * k})`, opacity: interpolate(k, [0, 0.6], [0, 1], clamp)};
+};
+// وميض ضوئي خفيف بنص الانتقال (يعطي الانتقال «ضربة»)
+const Pop: React.FC<{d: number; strong: number}> = ({d, strong}) => {
+  const f = useCurrentFrame(); const a = interpolate(f, [0, d * 0.5, d], [0, strong, 0], clamp);
+  return <AbsoluteFill style={{mixBlendMode: 'screen', opacity: a,
+    background: 'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(255,250,235,1) 0%, rgba(255,220,170,.6) 45%, rgba(255,200,150,0) 80%)'}} />;
+};
 
 // وهج ضوئي برتقالي (light leak)
 const Leak: React.FC<{d: number}> = ({d}) => {
@@ -52,10 +81,14 @@ const Flash: React.FC<{d: number; color: string}> = ({d, color}) => {
   return <AbsoluteFill style={{background: color, opacity: interpolate(f, [0, d / 2, d], [0, 1, 0], clamp)}} />;
 };
 
-const Shot: React.FC<{it: Item; p: Props; last: boolean}> = ({it, p, last}) => {
-  const f = useCurrentFrame(); const {fps} = useVideoConfig();
+const Shot: React.FC<{it: Item; p: Props; last: boolean; next?: Item}> = ({it, p, last, next}) => {
+  const f = useCurrentFrame(); const {fps, width} = useVideoConfig();
   const d = it.tr.dur;
-  const opIn = OVER.has(it.tr.type) && d > 0 ? interpolate(f, [0, d], [0, 1], {...clamp, easing: ease}) : 1;
+  const opIn = OVER.has(it.tr.type) && !MOVE.has(it.tr.type) && d > 0 ? interpolate(f, [0, d], [0, 1], {...clamp, easing: ease}) : 1;
+  let mv: React.CSSProperties = {};
+  if (MOVE.has(it.tr.type) && d > 0 && f < d) mv = moveStyle(it.tr.type, f / d, 'in', it.n % 2 ? 1 : -1, width);
+  const nd = next && MOVE.has(next.tr.type) ? next.tr.dur : 0;
+  if (nd > 0 && f >= it.dur - nd) mv = moveStyle(next!.tr.type, (f - (it.dur - nd)) / nd, 'out', next!.n % 2 ? 1 : -1, width);
   const z = it.zoom === 'in' ? interpolate(f, [0, it.dur], [1, 1.08], clamp) : it.zoom === 'out' ? interpolate(f, [0, it.dur], [1.08, 1], clamp) : 1;
   let gray = 0;
   if (it.effect === 'bw') gray = 1;
@@ -77,10 +110,10 @@ const Shot: React.FC<{it: Item; p: Props; last: boolean}> = ({it, p, last}) => {
     </AbsoluteFill>;
   }
   return (
-    <AbsoluteFill style={{opacity: opIn}}>
+    <AbsoluteFill style={{opacity: opIn * (mv.opacity === undefined ? 1 : Number(mv.opacity)), transform: mv.transform, filter: mv.filter, overflow: 'hidden'}}>
       {it.kind === 'card' && it.card
         ? <Card brand={p.brand} kind={it.card.kind} style={it.card.style} logo={it.card.logo} text={it.card.text} dur={it.dur}
-            logos={it.card.logos} photos={it.card.photos} bg={it.card.bg} />
+            logos={it.card.logos} photos={it.card.photos} bg={it.card.bg} foci={it.card.foci} weights={it.card.weights} />
         : <AbsoluteFill style={{transform: `scale(${z})`, transformOrigin: `${it.focus * 100}% 50%`, filter: filt}}>
             <OffthreadVideo src={src(it.src!)} muted={!(it.vol > 0)} volume={it.vol > 0 ? vol : 0} style={{width: '100%', height: '100%'}} />
           </AbsoluteFill>}
@@ -119,11 +152,12 @@ export const Montage: React.FC<Props> = (p) => {
         const next = p.items[i + 1];
         const extra = next && OVER.has(next.tr.type) ? 0 : 0;
         return <Sequence key={i} from={it.from_} durationInFrames={it.dur + extra} name={`#${it.n} ${it.kind === 'card' ? it.card?.kind : it.src}`}>
-          <Shot it={it} p={p} last={i === p.items.length - 1} />
+          <Shot it={it} p={p} last={i === p.items.length - 1} next={next} />
         </Sequence>;
       })}
       {p.items.map((it, i) => {
         const d = it.tr.dur; if (!d) return null;
+        if (MOVE.has(it.tr.type)) return <Sequence key={'t' + i} from={it.from_} durationInFrames={d}><Pop d={d} strong={it.tr.type === 'whip' ? 0.25 : 0.45} /></Sequence>;
         if (it.tr.type === 'leak') return <Sequence key={'t' + i} from={it.from_} durationInFrames={d}><Leak d={d} /></Sequence>;
         if (it.tr.type === 'burn') return <Sequence key={'t' + i} from={it.from_} durationInFrames={d}><Burn d={d} /></Sequence>;
         if (it.tr.type === 'glitch') return <Sequence key={'t' + i} from={Math.max(0, it.from_ - Math.floor(d / 2))} durationInFrames={d}><Glitch d={d} /></Sequence>;

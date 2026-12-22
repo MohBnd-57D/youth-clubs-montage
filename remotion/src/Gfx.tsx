@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Brand, C, clamp, ease, Gfx, inOut, src} from './lib';
 
 type GP = {g: Gfx; brand: Brand};
@@ -219,9 +219,129 @@ const LogoPop: React.FC<GP> = ({g, brand}) => {
   </AbsoluteFill>;
 };
 
+
+// ── عنوان عصري: كلمات تطلع من قناع واحدة ورا الثانية + شريط بألوان الشعار + كبسولة زجاجية للسطر الثاني ──
+const AR_DIG = (x: string) => x.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+const TitleNeo: React.FC<GP> = ({g, brand}) => {
+  const f = useCurrentFrame(); const {fps, width, height} = useVideoConfig(); const u = Math.min(width, height);
+  const words = String(g.title || '').split(' ');
+  const outT = g.dur - 0.55 * fps;
+  const vig = interpolate(f, [0, 0.5 * fps, g.dur - 0.4 * fps, g.dur], [0, 1, 1, 0], clamp);
+  const bar = interpolate(f, [0.45 * fps, 1.1 * fps], [0, 1], {...clamp, easing: ease}) * interpolate(f, [outT, outT + 0.35 * fps], [1, 0], {...clamp, easing: ease});
+  const pill = interpolate(f, [0.8 * fps, 1.3 * fps], [0, 1], {...clamp, easing: ease}) * interpolate(f, [outT - 0.1 * fps, outT + 0.3 * fps], [1, 0], clamp);
+  const cols = [C(brand, 'orange', '#F47A3A'), '#F5A623', '#8BD35A', C(brand, 'teal', '#33B5B0')];
+  const fs = u * (g.size || 0.135);
+  const glow = 0.5 + 0.5 * Math.sin(f / fps * 2.4);
+  return (
+    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', direction: 'rtl'}}>
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 50%, rgba(0,10,20,.55) 0%, rgba(0,10,20,.25) 45%, rgba(0,0,0,0) 75%)', opacity: vig}} />
+      <div style={{display: 'flex', gap: fs * 0.28, alignItems: 'flex-end', marginTop: -height * 0.05}}>
+        {words.map((w, i) => {
+          const a = spring({frame: f - Math.round((0.08 + i * 0.13) * fps), fps, config: {damping: 16, mass: 0.7}});
+          const o = interpolate(f, [outT + i * 0.05 * fps, outT + (0.3 + i * 0.05) * fps], [0, 1], {...clamp, easing: Easing.in(Easing.cubic)});
+          return <div key={i} style={{overflow: 'hidden', paddingBottom: fs * 0.12, paddingTop: fs * 0.05}}>
+            <div style={{fontFamily: brand.fonts.ar, fontWeight: 800, fontSize: fs, lineHeight: 1.05, color: '#fff',
+              transform: `translateY(${(1 - a) * 110 + o * -110}%)`, letterSpacing: -fs * 0.01,
+              textShadow: `0 ${u * 0.006}px ${u * 0.03}px rgba(0,0,0,.55), 0 0 ${u * 0.04 * glow}px rgba(140,230,235,.35)`}}>{w}</div>
+          </div>;
+        })}
+      </div>
+      <div style={{display: 'flex', height: Math.max(4, u * 0.009), width: u * 0.62 * bar, borderRadius: 99, overflow: 'hidden', marginTop: u * 0.004,
+        boxShadow: `0 0 ${u * 0.02}px rgba(255,200,120,.6)`}}>
+        {cols.map((c, i) => <div key={i} style={{flex: 1, background: c}} />)}
+      </div>
+      {g.subtitle ? <div style={{marginTop: u * 0.03, opacity: pill, transform: `translateY(${(1 - pill) * u * 0.03}px) scale(${0.92 + 0.08 * pill})`,
+        fontFamily: brand.fonts.ar, fontWeight: 700, fontSize: u * 0.046, color: '#fff', letterSpacing: u * 0.004,
+        padding: `${u * 0.012}px ${u * 0.045}px`, borderRadius: 999, background: 'rgba(255,255,255,.14)', border: '1.5px solid rgba(255,255,255,.45)',
+        backdropFilter: 'blur(10px)', boxShadow: '0 8px 30px rgba(0,0,0,.35)'}}>{AR_DIG(String(g.subtitle))}</div> : null}
+    </AbsoluteFill>
+  );
+};
+
+
+// ── مقدمة: الشعار نافذة تطلع منها اللقطات ← يتلوّن ← الكاميرا تدخل من داخله ──
+const LogoWindow: React.FC<GP> = ({g, brand}) => {
+  const f = useCurrentFrame(); const {fps, width, height} = useVideoConfig(); const u = Math.min(width, height);
+  const t = f / fps; const D = g.dur / fps;
+  const L = brand.logos[g.logo || 'fityan']; if (!L) return null;
+  const AR = g.aspect || 0.93;                    // عرض/ارتفاع الشعار
+  const Z0 = D - 1.55, Z1 = D - 0.35;             // الدخول من داخل الشعار
+  const grow = interpolate(t, [0, 0.7], [0.72, 1], {...clamp, easing: ease});
+  const drift = interpolate(t, [0.7, Z0], [1, 1.07], clamp);
+  const zt = interpolate(t, [Z0, Z1], [0, 1], {...clamp, easing: Easing.in(Easing.cubic)});
+  const sc = grow * drift * (1 + zt * 38);
+  const h0 = u * 0.66; const hh = h0 * sc; const ww = hh * AR;
+  const fx = g.fx ?? 0.22, fy = g.fy ?? 0.5;     // نقطة الدخول داخل الشعار (جسم الشكل البرتقالي)
+  const Px = width / 2 + (fx - 0.5) * h0 * AR, Py = height / 2 - u * 0.02 + (fy - 0.5) * h0;
+  const left = Px - fx * ww, top = Py - fy * hh;
+  const col = interpolate(t, [D * 0.42, D * 0.55], [0, 1], {...clamp, easing: ease}) * interpolate(t, [Z0, Z0 + 0.25], [1, 0], clamp);
+  const layer = interpolate(t, [Z1 - 0.15, Z1 + 0.2], [1, 0], clamp);
+  const shine = interpolate(t, [D * 0.58, D * 0.72], [-140, 140], {...clamp, easing: ease});
+  const mask = `url(${src(L.src)}) ${left}px ${top}px / ${ww}px ${hh}px no-repeat, linear-gradient(#000, #000)`;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{background: 'radial-gradient(circle at 50% 45%, #FFFFFF 0%, #F4F7F8 60%, #E4ECEE 100%)', opacity: layer,
+        WebkitMask: mask, WebkitMaskComposite: 'xor', maskComposite: 'exclude', mask} as React.CSSProperties} />
+      <div style={{position: 'absolute', left, top, width: ww, height: hh, opacity: col}}>
+        <Img src={src(L.src)} style={{width: '100%', height: '100%'}} />
+        <div style={{position: 'absolute', inset: 0, WebkitMaskImage: `url(${src(L.src)})`, WebkitMaskSize: '100% 100%',
+          background: `linear-gradient(105deg, rgba(255,255,255,0) ${40 + shine * 0.5}%, rgba(255,255,255,.9) ${50 + shine * 0.5}%, rgba(255,255,255,0) ${60 + shine * 0.5}%)`}} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// ── عنوان يطلع حرف حرف من اليمين، مع مؤشر ضوء، والسطر الثاني بعده ──
+const TitleType: React.FC<GP> = ({g, brand}) => {
+  const f = useCurrentFrame(); const {fps, width, height} = useVideoConfig(); const u = Math.min(width, height);
+  const T = String(g.title || ''); const Sb = AR_DIG(String(g.subtitle || ''));
+  const n1 = T.replace(/ /g, '').length, n2 = Sb.replace(/ /g, '').length;
+  const cps = g.cps || 11;                                   // حرف بالثانية
+  const d1 = n1 / cps, d2 = n2 / (cps * 1.4);
+  const p1 = Math.min(1, Math.floor(interpolate(f, [0.15 * fps, (0.15 + d1) * fps], [0, n1], clamp)) / n1);
+  const p2 = n2 ? Math.min(1, Math.floor(interpolate(f, [(0.35 + d1) * fps, (0.35 + d1 + d2) * fps], [0, n2], clamp)) / n2) : 0;
+  const out = interpolate(f, [g.dur - 0.5 * fps, g.dur], [1, 0], clamp);
+  const ob = interpolate(f, [g.dur - 0.5 * fps, g.dur], [0, 10], clamp);
+  const caret = (p: number, on: boolean) => on && p < 1 ? <div style={{position: 'absolute', top: '8%', bottom: '8%', right: `${p * 100}%`, width: Math.max(3, u * 0.005),
+    background: '#fff', boxShadow: `0 0 ${u * 0.02}px #fff, 0 0 ${u * 0.04}px ${C(brand, 'amber', '#F5A623')}`}} /> : null;
+  return (
+    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', direction: 'rtl', opacity: out, filter: `blur(${ob}px)`}}>
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.42) 0%, rgba(0,0,0,.18) 40%, rgba(0,0,0,0) 70%)',
+        opacity: interpolate(f, [0, 0.4 * fps], [0, 1], clamp)}} />
+      <div style={{position: 'relative', marginTop: -height * 0.04}}>
+        <div style={{fontFamily: g.font || brand.fonts.arDisplay, fontWeight: g.weight || 700, fontSize: u * (g.size || 0.125), color: g.color || '#fff', lineHeight: 1.35,
+          fontFeatureSettings: g.features || 'normal',
+          textShadow: `0 ${u * 0.005}px ${u * 0.025}px rgba(0,0,0,.6)`, clipPath: `inset(-20% 0 -20% ${(1 - p1) * 100}%)`, whiteSpace: 'nowrap'}}>{T}</div>
+        {caret(p1, f > 0.1 * fps)}
+      </div>
+      {Sb ? <div style={{position: 'relative', marginTop: u * 0.01}}>
+        <div style={{fontFamily: g.font || brand.fonts.arDisplay, fontWeight: g.weight2 || 600, fontSize: u * (g.size2 || 0.052), color: g.color2 || C(brand, 'amber', '#F5A623'),
+          fontFeatureSettings: g.features || 'normal',
+          textShadow: '0 2px 12px rgba(0,0,0,.6)', clipPath: `inset(-20% 0 -20% ${(1 - p2) * 100}%)`, whiteSpace: 'nowrap'}}>{Sb}</div>
+        {caret(p2, p1 >= 1)}
+      </div> : null}
+    </AbsoluteFill>
+  );
+};
+
+
+// ── شريط سفلي زينة (صورة بخلفية شفافة) ثابت تحت ──
+const BottomBar: React.FC<GP> = ({g, brand}) => {
+  const f = useCurrentFrame(); const {fps, width} = useVideoConfig();
+  const L = brand.logos[g.logo || 'bar']; if (!L) return null;
+  const a = interpolate(f, [0, 0.5 * fps, g.dur - 0.4 * fps, g.dur], [0, 1, 1, 0], clamp) * (g.opacity ?? 1);
+  return <AbsoluteFill style={{justifyContent: 'flex-end'}}>
+    <Img src={src(L.src)} style={{width: width, height: width * (g.ratio || 0.1455), opacity: a, display: 'block'}} />
+  </AbsoluteFill>;
+};
+
 export const Graphic: React.FC<GP> = (p) => {
   switch (p.g.type) {
     case 'title-center': return <TitleCenter {...p} />;
+    case 'title-neo': return <TitleNeo {...p} />;
+    case 'logo-window': return <LogoWindow {...p} />;
+    case 'title-type': return <TitleType {...p} />;
+    case 'bottom-bar': return <BottomBar {...p} />;
     case 'title-box': return <TitleBox {...p} />;
     case 'section': return <Section {...p} />;
     case 'stat': return <Stat {...p} />;

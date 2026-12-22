@@ -4,7 +4,7 @@ export type Tr = {type: 'cut' | 'dissolve' | 'flash' | 'dip' | 'leak' | 'burn' |
 export type Item = {
   n: number; kind: 'clip' | 'card'; from_: number; dur: number; tr: Tr;
   zoom: 'in' | 'out' | 'none'; focus: number; effect: 'none' | 'bw' | 'bw-to-color' | 'photo'; vol: number;
-  src?: string; card?: {kind: string; style: string; logo: string; text: string; logos?: string[]; photos?: string[]; bg?: string};
+  src?: string; card?: {kind: string; style: string; logo: string; text: string; logos?: string[]; photos?: string[]; bg?: string; foci?: number[][]; weights?: number[]};
 };
 export type Logo = {src: string; name: string; intro: string};
 export type Brand = {
@@ -18,7 +18,7 @@ export type Gfx = {type: string; from_: number; dur: number; [k: string]: any};
 export type Props = {
   fps: number; w: number; h: number; durationInFrames: number; type: string; name: string;
   brand: Brand; items: Item[]; graphics: Gfx[];
-  watermark: {style: string; logos?: string[]; color?: string; opacity?: number; from_: number; to: number};
+  watermark: {style: string; logos?: string[]; color?: string; opacity?: number; size?: number; top?: number; from_: number; to: number};
   frame: string | null;
   audio: {
     music?: {src: string; from_: number; to: number; offset: number; volume: number; duck: number; fadeIn: number; fadeOut: number; loop: boolean}[];
