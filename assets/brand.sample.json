@@ -1,12 +1,12 @@
 {
   "_note": "هوية النوادي. الملفات نسبةً لمجلد brand/. كل شعار PNG بخلفية شفافة وبألوانه (النسخة البيضاء للعلامة المائية تنسوي لحالها).",
   "logos": {
-    "ashbal":   {"name": "الأشبال (برنامج عطاء للأشبال)", "file": "logos/ashbal.png",   "intro": "ribbons", "required": false},
-    "fityan":   {"name": "الفتيان (برنامج عطاء للفتيان)", "file": "logos/fityan.png",   "intro": "gloss",   "required": false},
+    "ashbal":   {"name": "برنامج الأشبال", "file": "logos/ashbal.png",   "intro": "ribbons", "required": false},
+    "fityan":   {"name": "برنامج الفتيان", "file": "logos/fityan.png",   "intro": "gloss",   "required": false},
     "baraem":   {"name": "البراعم",                      "file": "logos/baraem.png",   "intro": "blue",    "required": false},
-    "multaqa":  {"name": "ملتقى الأشبال",                "file": "logos/multaqa.png",  "intro": "blue",    "required": true},
-    "ataa":     {"name": "نادي عطاء الشبابي",            "file": "logos/ataa.png",     "intro": "gloss",   "required": true},
-    "sponsor":  {"name": "جمعية مطمئنة — اطمئن معنا",    "file": "logos/sponsor.png",  "intro": "sponsor", "required": true}
+    "multaqa":  {"name": "فريق المثال (ب)",                "file": "logos/multaqa.png",  "intro": "blue",    "required": true},
+    "ataa":     {"name": "نادي المثال (أ)",            "file": "logos/ataa.png",     "intro": "gloss",   "required": true},
+    "sponsor":  {"name": "جمعية الراعي (المثال)",    "file": "logos/sponsor.png",  "intro": "sponsor", "required": true}
   },
   "palette": {
     "orange": "#F47A3A",
@@ -26,7 +26,7 @@
     "script": "Aref Ruqaa",
     "_note": "الخطوط الأربعة مضمّنة بالمهارة (ما تحتاج نت). خط ثاني: حط ملفه بـ brand/fonts/ وأضفه بـ fontFiles"
   },
-  "social": {"instagram": "m_alashbal", "snapchat": "malashbal"},
+  "social": {"instagram": "", "snapchat": ""},
   "hijriYear": "1448",
   "musicDir": "",
   "fontFiles": {}
